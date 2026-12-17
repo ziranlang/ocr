@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Declare the service unavailable in browsers, so web builds of apps that
+  include OCR link without it and report recognition as unavailable.
 - Register full English printed date headings across real OCR word boxes,
   validate weekdays and calendar dates, and exclude the complete heading bounds.
   Add real rendered-PDF recognition checks alongside the ISO fixture.

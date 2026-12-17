@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Register full English printed date headings across real OCR word boxes,
+  validate weekdays and calendar dates, and exclude the complete heading bounds.
+  Add real rendered-PDF recognition checks alongside the ISO fixture.
 - Add bounded C99 ISO date registration and original ink geometry tracing,
   with ruling suppression and collinear simplification.
 - Add real Linux Tesseract recognition and the portable OCR service client.

@@ -17,6 +17,7 @@ typedef struct {
   char date[11];
   int x, y, w, h;
   size_t anchor;
+  int header_x, header_y, header_w, header_h;
 } OcrBlock;
 
 typedef int (*OcrPathSink)(void *, const char *);

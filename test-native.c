@@ -9,14 +9,15 @@
 #include <string.h>
 #include <time.h>
 void zx_ocr_core_prepare(ZxRuntime *, void *);
-static unsigned char pixels[8 + 1000 * 1400];
+static unsigned char *pixels;
+static size_t pixels_length;
 
 static int load(void *host, int id, const unsigned char **data, size_t *length,
                 const char **mime, int *edge) {
   (void)host;
   (void)id;
   *data = pixels;
-  *length = sizeof pixels;
+  *length = pixels_length;
   *mime = "image/x-ziran-gray";
   *edge = 0;
   return 1;
@@ -49,49 +50,105 @@ static int equal(ZxRuntime *r, ZxValue value, const char *expected) {
   return ok;
 }
 
-int main(void) {
-  ZxRuntime r = {0};
-  cairo_surface_t *surface = cairo_image_surface_create(CAIRO_FORMAT_RGB24, 1000, 1400);
-  cairo_t *draw = cairo_create(surface);
-  cairo_set_source_rgb(draw, 1, 1, 1);
-  cairo_paint(draw);
-  cairo_set_source_rgb(draw, 0, 0, 0);
-  cairo_select_font_face(draw, "DejaVu Sans", CAIRO_FONT_SLANT_NORMAL,
-                         CAIRO_FONT_WEIGHT_NORMAL);
-  cairo_set_font_size(draw, 40);
-  cairo_move_to(draw, 350, 100);
-  cairo_show_text(draw, "2026-12-16");
-  cairo_move_to(draw, 120, 220);
-  cairo_show_text(draw, "Original garden notes");
-  cairo_move_to(draw, 350, 800);
-  cairo_show_text(draw, "2026-12-17");
-  cairo_move_to(draw, 120, 920);
-  cairo_show_text(draw, "Second day notes");
-  cairo_surface_flush(surface);
-  int stride = cairo_image_surface_get_stride(surface);
-  unsigned char *data = cairo_image_surface_get_data(surface);
-  int width = 1000, height = 1400;
-  for (int i = 0; i < 4; i++) {
-    pixels[i] = (unsigned)width >> (i * 8);
-    pixels[i + 4] = (unsigned)height >> (i * 8);
-  }
-  for (int y = 0; y < 1400; y++) {
-    for (int x = 0; x < 1000; x++) {
-      pixels[8 + y * 1000 + x] = data[y * stride + x * 4];
+static int pgm_number(FILE *file) {
+  int c;
+  do {
+    c = fgetc(file);
+    if (c == '#') {
+      while (c != '\n' && c != EOF) {
+        c = fgetc(file);
+      }
     }
+  } while (c == ' ' || c == '\n' || c == '\r' || c == '\t');
+  int value = 0;
+  assert(c >= '0' && c <= '9');
+  do {
+    value = value * 10 + c - '0';
+    c = fgetc(file);
+  } while (c >= '0' && c <= '9');
+  assert(c == ' ' || c == '\n' || c == '\r' || c == '\t');
+  return value;
+}
+
+int main(int argc, char **argv) {
+  assert(argc == 1 || argc == 2 || argc == 4);
+  int spread = argc == 2 && !strcmp(argv[1], "--english-spread");
+  assert(argc != 2 || spread);
+  ZxRuntime r = {0};
+  int width = spread ? 1800 : 1000, height = 1400;
+  const char *expected[] = {argc == 4 ? argv[2]
+                            : spread  ? "2026-12-18"
+                                      : "2026-12-16",
+                            argc == 4 ? argv[3]
+                            : spread  ? "2026-12-19"
+                                      : "2026-12-17",
+                            "2026-12-20", "2026-12-21"};
+  size_t expected_count = spread ? 4 : 2;
+  if (argc == 4) {
+    FILE *file = fopen(argv[1], "rb");
+    assert(file && fgetc(file) == 'P' && fgetc(file) == '5');
+    width = pgm_number(file);
+    height = pgm_number(file);
+    assert(width > 0 && width <= 4096 && height > 0 && height <= 4096 &&
+           pgm_number(file) == 255);
+    pixels_length = 8 + (size_t)width * height;
+    pixels = malloc(pixels_length);
+    assert(pixels &&
+           fread(pixels + 8, 1, pixels_length - 8, file) == pixels_length - 8);
+    fclose(file);
+  } else {
+    pixels_length = 8 + (size_t)width * height;
+    pixels = malloc(pixels_length);
+    assert(pixels);
+    cairo_surface_t *surface =
+        cairo_image_surface_create(CAIRO_FORMAT_RGB24, width, height);
+    cairo_t *draw = cairo_create(surface);
+    cairo_set_source_rgb(draw, 1, 1, 1);
+    cairo_paint(draw);
+    cairo_set_source_rgb(draw, 0, 0, 0);
+    cairo_select_font_face(draw, "DejaVu Sans", CAIRO_FONT_SLANT_NORMAL,
+                           CAIRO_FONT_WEIGHT_NORMAL);
+    if (spread) {
+      const char *headings[] = {"Friday, 18 December 2026",
+                                "Saturday, 19 December 2026",
+                                "Sunday, 20 December 2026", "Monday, 21 December 2026"};
+      cairo_set_font_size(draw, 30);
+      for (int i = 0; i < 4; i++) {
+        cairo_move_to(draw, i % 2 ? 950 : 60, i < 2 ? 100 : 800);
+        cairo_show_text(draw, headings[i]);
+      }
+    } else {
+      cairo_set_font_size(draw, 40);
+      cairo_move_to(draw, 350, 100);
+      cairo_show_text(draw, "2026-12-16");
+      cairo_move_to(draw, 120, 220);
+      cairo_show_text(draw, "Original garden notes");
+      cairo_move_to(draw, 350, 800);
+      cairo_show_text(draw, "2026-12-17");
+      cairo_move_to(draw, 120, 920);
+      cairo_show_text(draw, "Second day notes");
+    }
+    cairo_surface_flush(surface);
+    int stride = cairo_image_surface_get_stride(surface);
+    unsigned char *data = cairo_image_surface_get_data(surface);
+    for (int y = 0; y < height; y++) {
+      for (int x = 0; x < width; x++) {
+        pixels[8 + y * width + x] = data[y * stride + x * 4];
+      }
+    }
+    cairo_destroy(draw);
+    cairo_surface_destroy(surface);
   }
-  cairo_destroy(draw);
-  cairo_surface_destroy(surface);
   int image = zx_image_provider(&r, load, loaded, NULL) + 1;
   zx_ocr_core_prepare(&r, NULL);
-  unsigned char *original = malloc(1000 * 1400);
+  unsigned char *original = malloc((size_t)width * height);
   assert(original);
-  memcpy(original, pixels + 8, 1000 * 1400);
+  memcpy(original, pixels + 8, (size_t)width * height);
   const int turns[] = {0, 90, 270};
   for (size_t test = 0; test < 3; test++) {
     int turn = turns[test];
-    assert(ocr_rotate(original, 1000, 1400, (360 - turn) % 360, pixels + 8));
-    int rw = turn ? 1400 : 1000, rh = turn ? 1000 : 1400;
+    assert(ocr_rotate(original, width, height, (360 - turn) % 360, pixels + 8));
+    int rw = turn ? height : width, rh = turn ? width : height;
     for (int i = 0; i < 4; i++) {
       pixels[i] = (unsigned)rw >> (i * 8);
       pixels[i + 4] = (unsigned)rh >> (i * 8);
@@ -113,17 +170,19 @@ int main(void) {
     zx_set(&r, extraction, zx_utf8(&r, "rotation"), zx_number(turn));
     zx_set(&r, extraction, zx_utf8(&r, "op"), zx_utf8(&r, "extract"));
     reply = send(&r, "ocr", extraction);
-    char *serialized = zx_to_utf8(&r, zx_json_stringify(&r, reply));
-    puts(serialized);
-    free(serialized);
     assert(equal(&r, field(&r, reply, "state"), "done"));
     ZxValue blocks = field(&r, reply, "blocks");
-    assert(blocks.type == ZX_ARRAY && blocks.heap->length == 2);
-    assert(equal(&r, field(&r, blocks.heap->items[0], "date"), "2026-12-16"));
-    assert(equal(&r, field(&r, blocks.heap->items[1], "date"), "2026-12-17"));
-    assert(field(&r, blocks.heap->items[0], "ink").heap->length == 1);
+    assert(blocks.type == ZX_ARRAY && blocks.heap->length == expected_count);
+    for (size_t i = 0; i < expected_count; i++) {
+      assert(equal(&r, field(&r, blocks.heap->items[i], "date"), expected[i]));
+    }
+    if (argc == 1) {
+      assert(field(&r, blocks.heap->items[0], "ink").heap->length == 1);
+    }
+    printf("OCR registered %s / %s at %d degrees\n", expected[0], expected[1], turn);
   }
   free(original);
+  free(pixels);
   zx_dispose(&r);
   puts("Native real OCR + date registration + original geometry at 0/90/270 degrees "
        "passed");

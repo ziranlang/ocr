@@ -8,7 +8,12 @@ or language data return an error. Android uses the Tesseract C API; see
 [the Android build instructions](android/README.md).
 
 `extract(imageId, words)` registers writing regions using valid ISO date
-headings and their actual OCR bounds. Side-by-side headings divide a spread;
+headings or full English dates such as `Wednesday, 23 December 2026`.
+English headings may omit the weekday; if present it must match the date.
+Only nearby consecutive words on the same baseline form a heading. Full month
+names, strict calendar validation and actual bounds of every heading word
+prevent joining separate lines or guessing unread text. Returned dates use ISO.
+Side-by-side headings divide a spread;
 subsequent headings end the preceding region. It returns dated text blocks and
 original ink as numeric `M`/`L` paths. No image is embedded in those paths and no
 font is used to reconstruct handwriting. The caller must keep the image
@@ -46,6 +51,8 @@ Checks from the SDK root:
 cc -std=c99 -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined modules/ocr/core.c modules/ocr/test-core.c -lm -o /tmp/ocr-core-check
 /tmp/ocr-core-check
 python3 modules/ocr/test-native.py
+# Optional actual two-date PDF audit (PDF is read only):
+python3 modules/ocr/test-native.py --pdf /path/to/reading.pdf --start 2026-12-18 --pages 7
 ```
 
 The native fixture exercises actual Tesseract recognition, word bounds,

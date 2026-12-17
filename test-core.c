@@ -40,6 +40,38 @@ int main(void) {
                       {"2026-12-17", 60, 6, 30, 8, 99}};
   assert(ocr_blocks(spread, 2, 100, 100, blocks, &count) && count == 2);
   assert(blocks[0].x + blocks[0].w == blocks[1].x);
+  OcrWord heading[] = {
+      {"Thursday,", 10, 5, 80, 12, 99}, {"29", 96, 7, 18, 10, 99},
+      {"February", 120, 5, 75, 12, 99}, {"2024", 201, 6, 36, 11, 99},
+      {"Friday,", 10, 150, 65, 12, 99}, {"1", 81, 152, 9, 10, 99},
+      {"March", 96, 150, 50, 12, 99},   {"2024", 152, 151, 36, 11, 99}};
+  assert(ocr_blocks(heading, 8, 600, 300, blocks, &count) && count == 2);
+  assert(!strcmp(blocks[0].date, "2024-02-29"));
+  assert(blocks[0].header_x == 10 && blocks[0].header_w == 227);
+  assert(blocks[0].y == 17 && blocks[0].h == 133 && blocks[1].y == 162);
+  assert(ocr_blocks(heading + 1, 3, 600, 300, blocks, &count) && count == 1);
+  heading[0].text = "Friday,";
+  assert(ocr_blocks(heading, 4, 600, 300, blocks, &count) && count == 0);
+  heading[0].text = "Thursday,";
+  heading[3].text = "2023";
+  assert(ocr_blocks(heading, 4, 600, 300, blocks, &count) && count == 0);
+  heading[3].text = "2024";
+  heading[2].x = 300;
+  assert(ocr_blocks(heading, 4, 600, 300, blocks, &count) && count == 0);
+  heading[2].x = 120;
+  heading[2].y = 40;
+  assert(ocr_blocks(heading, 4, 600, 300, blocks, &count) && count == 0);
+  heading[2].y = 5;
+  heading[2].text = "FEBRUARY";
+  for (size_t i = 4; i < 8; i++) {
+    heading[i].x += 300;
+    heading[i].y -= 145;
+  }
+  assert(ocr_blocks(heading, 8, 600, 300, blocks, &count) && count == 2);
+  assert(blocks[0].x + blocks[0].w == blocks[1].x);
+  assert(blocks[0].y == 17 && blocks[1].y == 17);
+  heading[7].w = 1000;
+  assert(!ocr_blocks(heading, 8, 600, 300, blocks, &count));
   words[0].w = 1000;
   assert(!ocr_blocks(words, 3, 100, 100, blocks, &count));
   unsigned char image[10000];

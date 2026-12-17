@@ -33,6 +33,12 @@ int ocr_rotate(const uint8_t *in, int w, int h, int turn, uint8_t *out) {
   return 1;
 }
 
+static int valid_date(int y, int m, int d) {
+  static const int days[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+  return y >= 1 && y <= 9999 && m >= 1 && m <= 12 && d >= 1 &&
+         d <= days[m - 1] + (m == 2 && y % 4 == 0 && (y % 100 != 0 || y % 400 == 0));
+}
+
 int ocr_iso_date(const char *s, char out[11]) {
   if (!s) {
     return 0;
@@ -49,9 +55,7 @@ int ocr_iso_date(const char *s, char out[11]) {
     }
     int y = (p[0] - 48) * 1000 + (p[1] - 48) * 100 + (p[2] - 48) * 10 + p[3] - 48;
     int m = (p[5] - 48) * 10 + p[6] - 48, d = (p[8] - 48) * 10 + p[9] - 48;
-    static const int days[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
-    if (y < 1 || m < 1 || m > 12 || d < 1 ||
-        d > days[m - 1] + (m == 2 && y % 4 == 0 && (y % 100 != 0 || y % 400 == 0))) {
+    if (!valid_date(y, m, d)) {
       continue;
     }
     memcpy(out, p, 10);
@@ -61,6 +65,102 @@ int ocr_iso_date(const char *s, char out[11]) {
   return 0;
 }
 
+static int named(const char *text, const char *name, int comma) {
+  if (!text) {
+    return 0;
+  }
+  while (*name) {
+    char ch = *text++;
+    if (ch >= 'A' && ch <= 'Z') {
+      ch += 'a' - 'A';
+    }
+    if (ch != *name++) {
+      return 0;
+    }
+  }
+  return !*text || (comma && text[0] == ',' && !text[1]);
+}
+
+static int decimal(const char *s, int low, int high) {
+  if (!s) {
+    return -1;
+  }
+  int n = 0, value = 0;
+  while (digit(*s) && n < high) {
+    value = value * 10 + *s++ - '0';
+    n++;
+  }
+  return !*s && n >= low ? value : -1;
+}
+
+/* Tesseract words remain in reading order. Never join different baselines or
+ * jump across a large gap to manufacture a heading from unrelated text. */
+static int adjacent(const OcrWord *a, const OcrWord *b) {
+  int height = a->h > b->h ? a->h : b->h;
+  int gap = b->x - a->x - a->w;
+  return gap >= -height / 4 && gap <= height * 2 &&
+         abs((a->y + a->h) - (b->y + b->h)) <= (height + 1) / 2;
+}
+
+static int weekday_number(const char *text) {
+  static const char *names[] = {"sunday",   "monday", "tuesday", "wednesday",
+                                "thursday", "friday", "saturday"};
+  for (int i = 0; i < 7; i++) {
+    if (named(text, names[i], 1)) {
+      return i;
+    }
+  }
+  return -1;
+}
+
+static size_t english_heading(const OcrWord *v, size_t n, char date[11]) {
+  static const char *months[] = {"january",   "february", "march",    "april",
+                                 "may",       "june",     "july",     "august",
+                                 "september", "october",  "november", "december"};
+  int weekday = weekday_number(v[0].text);
+  size_t first = 0;
+  if (weekday >= 0) {
+    first = 1;
+  }
+  if (n < first + 3) {
+    return 0;
+  }
+  for (size_t i = 1; i < first + 3; i++) {
+    if (!adjacent(&v[i - 1], &v[i])) {
+      return 0;
+    }
+  }
+  int day = decimal(v[first].text, 1, 2), year = decimal(v[first + 2].text, 4, 4),
+      month = 0;
+  for (int i = 0; i < 12; i++) {
+    if (named(v[first + 1].text, months[i], 0)) {
+      month = i + 1;
+    }
+  }
+  if (!valid_date(year, month, day)) {
+    return 0;
+  }
+  if (weekday >= 0) {
+    static const int offset[] = {0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4};
+    int y = year - (month < 3);
+    if ((y + y / 4 - y / 100 + y / 400 + offset[month - 1] + day) % 7 != weekday) {
+      return 0;
+    }
+  }
+  date[0] = '0' + year / 1000;
+  date[1] = '0' + year / 100 % 10;
+  date[2] = '0' + year / 10 % 10;
+  date[3] = '0' + year % 10;
+  date[4] = '-';
+  date[5] = '0' + month / 10;
+  date[6] = '0' + month % 10;
+  date[7] = '-';
+  date[8] = '0' + day / 10;
+  date[9] = '0' + day % 10;
+  date[10] = 0;
+  return first + 3;
+}
+
 int ocr_blocks(const OcrWord *words, size_t n, int w, int h, OcrBlock *out,
                size_t *count) {
   if (!words || !out || !count || n > OCR_MAX_WORDS || w < 1 || h < 1 || w > 4096 ||
@@ -68,29 +168,64 @@ int ocr_blocks(const OcrWord *words, size_t n, int w, int h, OcrBlock *out,
     return 0;
   }
   *count = 0;
+  /* Validate every box before considering multiword dates. */
   for (size_t i = 0; i < n; i++) {
     const OcrWord *v = &words[i];
-    char date[11];
     if (!isfinite(v->conf) || v->conf < 0 || v->x < 0 || v->y < 0 || v->w < 1 ||
         v->h < 1 || v->x > w - v->w || v->y > h - v->h) {
       return 0;
     }
-    if (!ocr_iso_date(v->text, date)) {
+  }
+  for (size_t i = 0; i < n; i++) {
+    const OcrWord *v = &words[i];
+    char date[11];
+    /* A rejected weekday heading must not be retried without its weekday. */
+    int suffix =
+        i && weekday_number(words[i - 1].text) >= 0 && adjacent(&words[i - 1], v);
+    size_t length = ocr_iso_date(v->text, date) ? 1
+                    : suffix                    ? 0
+                                                : english_heading(v, n - i, date);
+    if (!length) {
       continue;
     }
     if (*count == OCR_MAX_BLOCKS) {
       return 0;
     }
-    OcrBlock b = {.x = 0, .y = v->y + v->h, .w = w, .h = h - v->y - v->h, .anchor = i};
+    int left = v->x, top = v->y, right = v->x + v->w, bottom = v->y + v->h;
+    for (size_t j = 1; j < length; j++) {
+      const OcrWord *token = &v[j];
+      if (token->x < left) {
+        left = token->x;
+      }
+      if (token->y < top) {
+        top = token->y;
+      }
+      if (token->x + token->w > right) {
+        right = token->x + token->w;
+      }
+      if (token->y + token->h > bottom) {
+        bottom = token->y + token->h;
+      }
+    }
+    OcrBlock b = {.x = 0,
+                  .y = bottom,
+                  .w = w,
+                  .h = h - bottom,
+                  .anchor = i,
+                  .header_x = left,
+                  .header_y = top,
+                  .header_w = right - left,
+                  .header_h = bottom - top};
     memcpy(b.date, date, 11);
     out[(*count)++] = b;
+    i += length - 1;
   }
   for (size_t i = 1; i < *count; i++) {
     OcrBlock b = out[i];
     size_t j = i;
-    while (j && (words[out[j - 1].anchor].y > words[b.anchor].y ||
-                 (words[out[j - 1].anchor].y == words[b.anchor].y &&
-                  words[out[j - 1].anchor].x > words[b.anchor].x))) {
+    while (j &&
+           (out[j - 1].header_y > b.header_y ||
+            (out[j - 1].header_y == b.header_y && out[j - 1].header_x > b.header_x))) {
       out[j] = out[j - 1];
       j--;
     }
@@ -98,13 +233,14 @@ int ocr_blocks(const OcrWord *words, size_t n, int w, int h, OcrBlock *out,
   }
   for (size_t i = 0; i < *count; i++) {
     OcrBlock *b = &out[i];
-    const OcrWord *a = &words[b->anchor];
-    int cx = a->x + a->w / 2;
+    int cx = b->header_x + b->header_w / 2;
     for (size_t j = 0; j < *count; j++) {
       if (i != j) {
-        const OcrWord *o = &words[out[j].anchor];
-        int ox = o->x + o->w / 2;
-        if (abs(o->y - a->y) < o->h + a->h) {
+        const OcrBlock *o = &out[j];
+        int ox = o->header_x + o->header_w / 2;
+        int height = o->header_h > b->header_h ? o->header_h : b->header_h;
+        if (abs((o->header_y + o->header_h) - (b->header_y + b->header_h)) <=
+            (height + 1) / 2) {
           int mid = (cx + ox) / 2;
           if (ox > cx && mid < b->x + b->w) {
             b->w = mid - b->x;
@@ -116,10 +252,11 @@ int ocr_blocks(const OcrWord *words, size_t n, int w, int h, OcrBlock *out,
       }
     }
     for (size_t j = 0; j < *count; j++) {
-      const OcrWord *o = &words[out[j].anchor];
-      int ox = o->x + o->w / 2;
-      if (o->y >= b->y && ox >= b->x && ox < b->x + b->w && o->y < b->y + b->h) {
-        b->h = o->y - b->y;
+      const OcrBlock *o = &out[j];
+      int ox = o->header_x + o->header_w / 2;
+      if (o->header_y >= b->y && ox >= b->x && ox < b->x + b->w &&
+          o->header_y < b->y + b->h) {
+        b->h = o->header_y - b->y;
       }
     }
     if (b->w < 1 || b->h < 1) {

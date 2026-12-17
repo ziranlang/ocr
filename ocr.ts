@@ -66,6 +66,6 @@ export function cancel(): Status {
   return send(reader, { op: "cancel" });
 }
 
-export function extract(image: number, words: Word[]): Status {
-  return send(geometry, { image, words });
+export function extract(image: number, words: Word[], rotation = 0): Status {
+  return send(geometry, { image, words, rotation });
 }

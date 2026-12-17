@@ -5,3 +5,7 @@
 - Add bounded C99 ISO date registration and original ink geometry tracing,
   with ruling suppression and collinear simplification.
 - Add real Linux Tesseract recognition and the portable OCR service client.
+- Add a real Android Tesseract provider with offline embedded English model,
+  pinned arm64/ARMv7 engine builds and cancellation/deadline handling.
+- Preserve raw-camera rotation in OCR registration and original geometry;
+  suppress small checkbox outlines while retaining crossing pen strokes.

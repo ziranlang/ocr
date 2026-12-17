@@ -8,6 +8,31 @@ static int digit(char c) {
   return c >= '0' && c <= '9';
 }
 
+int ocr_rotate(const uint8_t *in, int w, int h, int turn, uint8_t *out) {
+  if (!in || !out || w < 1 || h < 1 || w > 4096 || h > 4096 ||
+      (turn != 0 && turn != 90 && turn != 180 && turn != 270)) {
+    return 0;
+  }
+  int rw = turn == 90 || turn == 270 ? h : w, rh = turn == 90 || turn == 270 ? w : h;
+  for (int y = 0; y < rh; y++) {
+    for (int x = 0; x < rw; x++) {
+      int sx = x, sy = y;
+      if (turn == 90) {
+        sx = y;
+        sy = h - 1 - x;
+      } else if (turn == 180) {
+        sx = w - 1 - x;
+        sy = h - 1 - y;
+      } else if (turn == 270) {
+        sx = w - 1 - y;
+        sy = x;
+      }
+      out[(size_t)y * rw + x] = in[(size_t)sy * w + sx];
+    }
+  }
+  return 1;
+}
+
 int ocr_iso_date(const char *s, char out[11]) {
   if (!s) {
     return 0;
@@ -236,6 +261,50 @@ int ocr_trace(const uint8_t *gray, int width, int height, int x, int y, int cw, 
             below = j + 3 <= ch && m[(j + 3) * w + k];
         if (!above && !below) {
           temp[j * w + k] = 0;
+        }
+      }
+    }
+  }
+  memcpy(m, temp, size);
+  /* Detect small square checkbox contours before thinning. Only their thin
+   * borders are removed; pen strokes crossing a border retain connectivity. */
+  for (int j = 4; j < ch - 4; j++) {
+    for (int i = 4; i < cw - 4;) {
+      if (!m[j * w + i]) {
+        i++;
+        continue;
+      }
+      int start = i;
+      while (i <= cw && m[j * w + i]) {
+        i++;
+      }
+      int side = i - start - 1;
+      if (side < 6 || side > 64 || j + side + 4 > ch) {
+        continue;
+      }
+      int end = start + side, bottom = j + side, matches = 0;
+      for (int k = 0; k <= side; k++) {
+        matches += !!m[j * w + start + k];
+        matches += !!m[bottom * w + start + k];
+        matches += !!m[(j + k) * w + start];
+        matches += !!m[(j + k) * w + end];
+      }
+      if (matches < 4 * (side + 1) * .95) {
+        continue;
+      }
+      for (int k = 0; k <= side; k++) {
+        int xx = start + k, yy = j + k;
+        if (!(m[(j - 3) * w + xx] && m[(j + 3) * w + xx])) {
+          temp[j * w + xx] = 0;
+        }
+        if (!(m[(bottom - 3) * w + xx] && m[(bottom + 3) * w + xx])) {
+          temp[bottom * w + xx] = 0;
+        }
+        if (!(m[yy * w + start - 3] && m[yy * w + start + 3])) {
+          temp[yy * w + start] = 0;
+        }
+        if (!(m[yy * w + end - 3] && m[yy * w + end + 3])) {
+          temp[yy * w + end] = 0;
         }
       }
     }

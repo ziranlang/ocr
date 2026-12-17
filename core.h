@@ -21,6 +21,7 @@ typedef struct {
 
 typedef int (*OcrPathSink)(void *, const char *);
 int ocr_iso_date(const char *, char[11]);
+int ocr_rotate(const uint8_t *, int, int, int, uint8_t *);
 int ocr_blocks(const OcrWord *, size_t, int, int, OcrBlock *, size_t *);
 /* Sink strings borrowed. Discard all emitted geometry if return is zero. */
 int ocr_trace(const uint8_t *, int, int, int, int, int, int, OcrPathSink, void *);

@@ -67,6 +67,21 @@ int main(void) {
   r = (Result){0};
   assert(ocr_trace(image, 100, 100, 0, 0, 100, 100, accept, &r) && r.count == 1);
   assert(!strcmp(r.first, "M40 20L40 80"));
+  memset(image, 255, sizeof image);
+  for (int k = 10; k <= 24; k++) {
+    image[20 * 100 + k] = image[34 * 100 + k] = 0;
+  }
+  for (int k = 20; k <= 34; k++) {
+    image[k * 100 + 10] = image[k * 100 + 24] = 0;
+  }
+  r = (Result){0};
+  assert(ocr_trace(image, 100, 100, 0, 0, 100, 100, accept, &r) && r.count == 0);
+  for (int k = 12; k <= 45; k++) {
+    image[k * 100 + 17] = 0;
+  }
+  r = (Result){0};
+  assert(ocr_trace(image, 100, 100, 0, 0, 100, 100, accept, &r) && r.count == 1);
+  assert(!strcmp(r.first, "M17 12L17 45"));
   r = (Result){.reject = 1};
   assert(!ocr_trace(image, 100, 100, 0, 0, 100, 100, accept, &r));
   assert(!ocr_trace(image, 100, 100, 90, 0, 20, 20, accept, &r));

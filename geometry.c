@@ -70,12 +70,38 @@ static ZxValue call(ZxRuntime *r, void *host, ZxValue request) {
   if (w < 1 || h < 1 || w > 4096 || h > 4096 || length != 8 + (size_t)w * h) {
     return failure(r, "format");
   }
+  ZxValue rotation = field(r, input, "rotation");
+  int turn = 0;
+  if (rotation.type != ZX_VOID) {
+    if (!integer(rotation, 0, 270) ||
+        (rotation.number != 0 && rotation.number != 90 && rotation.number != 180 &&
+         rotation.number != 270)) {
+      return failure(r, "rotation");
+    }
+    turn = (int)rotation.number;
+  }
+  unsigned char *upright = NULL;
+  const unsigned char *gray = bytes + 8;
+  if (turn) {
+    upright = malloc((size_t)w * h);
+    if (!upright) {
+      return failure(r, "memory");
+    }
+    ocr_rotate(gray, w, h, turn, upright);
+    gray = upright;
+    if (turn == 90 || turn == 270) {
+      int tmp = w;
+      w = h;
+      h = tmp;
+    }
+  }
   size_t n = list.heap->length;
   OcrWord *words = calloc(n ? n : 1, sizeof *words);
   OcrBlock regions[OCR_MAX_BLOCKS];
   size_t count = 0;
   const char *error = NULL;
   if (!words) {
+    free(upright);
     return failure(r, "memory");
   }
   for (size_t i = 0; i < n; i++) {
@@ -111,7 +137,7 @@ static ZxValue call(ZxRuntime *r, void *host, ZxValue request) {
     /* Paths are indexed locally, while budgets apply to the whole page. */
     size_t prior = sink.count;
     sink.count = 0;
-    if (!ocr_trace(bytes + 8, w, h, b.x, b.y, b.w, b.h, path, &sink)) {
+    if (!ocr_trace(gray, w, h, b.x, b.y, b.w, b.h, path, &sink)) {
       error = "geometry";
     }
     size_t local = sink.count;
@@ -164,6 +190,7 @@ static ZxValue call(ZxRuntime *r, void *host, ZxValue request) {
     free((void *)words[i].text);
   }
   free(words);
+  free(upright);
   if (error) {
     return failure(r, error);
   }

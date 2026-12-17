@@ -67,7 +67,8 @@ EOF
     -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DBUILD_SHARED_LIBS=OFF \
     -DBUILD_TRAINING_TOOLS=OFF -DBUILD_TESTS=OFF -DSW_BUILD=OFF \
     -DOPENMP_BUILD=OFF -DGRAPHICS_DISABLED=ON -DDISABLED_LEGACY_ENGINE=ON \
-    -DDISABLE_ARCHIVE=ON -DDISABLE_CURL=ON -DDISABLE_TIFF=ON -DENABLE_NATIVE=OFF
+    -DDISABLE_ARCHIVE=ON -DDISABLE_CURL=ON -DDISABLE_TIFF=ON -DENABLE_NATIVE=OFF \
+    -DLEPT_TIFF_RESULT=1
   cmake --build "$cache/$abi/tesseract" -j2
   cmake --install "$cache/$abi/tesseract"
   cat > "$cache/$abi/model.S" <<EOF
@@ -94,4 +95,5 @@ EOF
   cp "$cache/tesseract-5.5.0/LICENSE" "$prefix/share/licenses/ziran-ocr/Tesseract-LICENSE"
   cp "$cache/leptonica-1.85.0/leptonica-license.txt" "$prefix/share/licenses/ziran-ocr/Leptonica-LICENSE"
   cp "$ndk/sources/android/cpufeatures/NOTICE" "$prefix/share/licenses/ziran-ocr/NDK-cpufeatures-NOTICE"
+  rm -rf -- "$cache/$abi"
 done

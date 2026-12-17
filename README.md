@@ -16,11 +16,14 @@ provider slot alive until extraction completes. No date produces `error/date`.
 
 `core.h` is a standalone C99 API, independent of the runtime and host engine.
 The original implementation uses Otsu thresholding, long thin horizontal ruling
-suppression, Zhang–Suen thinning, graph tracing and exact collinear
+suppression, small square checkbox border suppression, Zhang–Suen thinning,
+graph tracing and exact collinear
 simplification. It preserves crossing pen strokes during ruling suppression.
 It does not perform perspective correction, infer unread dates, or remove
-arbitrary printed artwork. Thin horizontal pen strokes spanning over 40% of the
-region are inherently ambiguous with ruling. Review remains necessary.
+arbitrary printed artwork or prefilled task text. Date registration excludes
+the header/moon band above the date; column labels below it remain. Thin
+horizontal pen strokes spanning over 40% of the region and small drawn squares
+are inherently ambiguous with ruling/checkboxes. Review remains necessary.
 
 Limits: image edges 4096 pixels, region area 4,194,304 pixels, 10,000 OCR words,
 64 dated blocks, 5,000 paths, 2,000,000 path characters per page, 256 thinning

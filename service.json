@@ -1,11 +1,6 @@
 {
   "prepare": "zx_ocr_core_prepare",
   "ui": true,
-  "native": {
-    "sources": [
-      "linux.c",
-      "geometry.c",
-      "core.c"
-    ]
-  }
+  "native": { "sources": ["linux.c", "geometry.c", "core.c"] },
+  "android": { "sources": ["android.c", "geometry.c", "core.c"], "packages": ["tesseract", "ziran-ocr-model"] }
 }

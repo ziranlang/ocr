@@ -30,7 +30,6 @@ export interface Status {
 }
 
 const reader = service("ocr");
-const geometry = service("ocr-geometry");
 
 function send(
   transport: (s: string) => string | undefined,
@@ -67,5 +66,5 @@ export function cancel(): Status {
 }
 
 export function extract(image: number, words: Word[], rotation = 0): Status {
-  return send(geometry, { image, words, rotation });
+  return send(reader, { op: "extract", image, words, rotation });
 }

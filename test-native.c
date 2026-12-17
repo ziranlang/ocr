@@ -111,7 +111,8 @@ int main(void) {
             v[] = {zx_number(image), field(&r, reply, "words")};
     ZxValue extraction = zx_object(&r, k, v, 2);
     zx_set(&r, extraction, zx_utf8(&r, "rotation"), zx_number(turn));
-    reply = send(&r, "ocr-geometry", extraction);
+    zx_set(&r, extraction, zx_utf8(&r, "op"), zx_utf8(&r, "extract"));
+    reply = send(&r, "ocr", extraction);
     char *serialized = zx_to_utf8(&r, zx_json_stringify(&r, reply));
     puts(serialized);
     free(serialized);

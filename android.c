@@ -1,4 +1,5 @@
 #include "services.h"
+#include "geometry.h"
 #include "zx/heap.h"
 #include "zx/json.h"
 #include <tesseract/capi.h>
@@ -230,12 +231,19 @@ static const char *recognize(ZxRuntime *r, Ocr *o, ZxValue input) {
 
 static ZxValue call(ZxRuntime *r, void *host, ZxValue request) {
   Ocr *o = host;
-  if (request.type != ZX_STRING || request.heap->length > 512) {
+  if (request.type != ZX_STRING || request.heap->length > 2097152) {
     Ocr error = {.state = 3, .reason = "request"};
     return status(r, &error);
   }
   ZxValue input = field(r, zx_json_parse(r, request, 1), "value"),
           op = field(r, input, "op");
+  if (eq(r, op, "extract")) {
+    return zx_ocr_geometry(r, request);
+  }
+  if (request.heap->length > 512) {
+    Ocr error = {.state = 3, .reason = "request"};
+    return status(r, &error);
+  }
   if (eq(r, op, "cancel")) {
     clear(o);
     return status(r, o);

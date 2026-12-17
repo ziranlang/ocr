@@ -1,4 +1,5 @@
 #include "core.h"
+#include "geometry.h"
 #include "services.h"
 #include "zx/json.h"
 #include <math.h>
@@ -42,8 +43,7 @@ static uint32_t u32(const unsigned char *p) {
          (uint32_t)p[3] << 24;
 }
 
-static ZxValue call(ZxRuntime *r, void *host, ZxValue request) {
-  (void)host;
+ZxValue zx_ocr_geometry(ZxRuntime *r, ZxValue request) {
   if (request.type != ZX_STRING || request.heap->length > 2097152) {
     return failure(r, "request");
   }
@@ -203,5 +203,4 @@ void zx_ocr_prepare(ZxRuntime *, void *);
 
 void zx_ocr_core_prepare(ZxRuntime *r, void *platform) {
   zx_ocr_prepare(r, platform);
-  zx_register_service(r, "ocr-geometry", call, NULL, NULL);
 }

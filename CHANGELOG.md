@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Compare OCR operation text directly as UTF-16 in both native providers,
+  removing their dependency on runtime Lua equality.
 - Declare the service unavailable in browsers, so web builds of apps that
   include OCR link without it and report recognition as unavailable.
 - Register full English printed date headings across real OCR word boxes,

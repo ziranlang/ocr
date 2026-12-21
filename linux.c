@@ -31,7 +31,13 @@ static ZxValue field(ZxRuntime *r, ZxValue object, const char *key) {
 }
 
 static int eq(ZxRuntime *r, ZxValue value, const char *expected) {
-  return value.type == ZX_STRING && zx_lua_raw_equal(value, zx_utf8(r, expected));
+  if (value.type != ZX_STRING) {
+    return 0;
+  }
+  ZxValue text = zx_utf8(r, expected);
+  return value.heap->length == text.heap->length &&
+         !memcmp(value.heap->text, text.heap->text,
+                 value.heap->length * sizeof(uint16_t));
 }
 
 static void cleanup(Ocr *o) {

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Pin ziran/host at 48b66f1, the host commit the Lua-free Mesh cohort uses.
 - Compare OCR operation text directly as UTF-16 in both native providers,
   removing their dependency on runtime Lua equality.
 - Declare the service unavailable in browsers, so web builds of apps that

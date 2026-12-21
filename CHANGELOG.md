@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Read and write service JSON with the raw `ziran/json` host codec instead of
+  the runner's JavaScript `JSON`. Malformed requests fail as before; a reply
+  value with no JSON form is now a named error rather than silently omitted.
+
 - Pin ziran/host at 1431970, which builds without the runtime Lua string helper.
 - Compare OCR operation text directly as UTF-16 in both native providers,
   removing their dependency on runtime Lua equality.

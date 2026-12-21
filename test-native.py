@@ -18,7 +18,7 @@ if args.pdf and (not args.start or args.pages < 1):
 root = Path(__file__).resolve().parents[2]
 makefile = (root / "Makefile").read_text()
 sources = [p for m in re.finditer(r"^ZX_(?:CORE|POSIX_HOST)\s*(?::=|\+=)\s*(.+)$", makefile, re.M) for p in m[1].split()]
-sources += ["src/zx/execute.c", "modules/host/services.c", "modules/ocr/linux.c", "modules/ocr/core.c", "modules/ocr/geometry.c", "modules/ocr/test-native.c"]
+sources += ["src/zx/execute.c", "modules/host/services.c", "modules/json/host.c", "modules/ocr/linux.c", "modules/ocr/core.c", "modules/ocr/geometry.c", "modules/ocr/test-native.c"]
 flags = shlex.split(subprocess.check_output(["pkg-config", "--cflags", "--libs", "cairo"], text=True))
 with tempfile.TemporaryDirectory(prefix="diary-ocr-native-") as scratch:
     binary = Path(scratch) / "check"

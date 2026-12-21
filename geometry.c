@@ -1,7 +1,7 @@
 #include "core.h"
 #include "geometry.h"
 #include "services.h"
-#include "zx/json.h"
+#include "../json/host.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -10,10 +10,20 @@ static ZxValue field(ZxRuntime *r, ZxValue v, const char *k) {
   return v.type == ZX_OBJECT ? zx_get(r, v, zx_utf8(r, k)) : zx_void();
 }
 
+/* Replies are raw JSON data. A value with no RFC 8259 form is a defect in
+ * this provider: fail with its name instead of dropping it. */
+static ZxValue ocr_wire(ZxRuntime *r, ZxValue data) {
+  ZiranJsonHostResult written = ziran_json_host_write(r, data);
+  if (written.error) {
+    zx_error("ocr JSON data: %s", written.error);
+  }
+  return written.value;
+}
+
 static ZxValue failure(ZxRuntime *r, const char *s) {
   ZxValue k[] = {zx_utf8(r, "state"), zx_utf8(r, "reason")},
           v[] = {zx_utf8(r, "error"), zx_utf8(r, s)};
-  return zx_json_stringify(r, zx_object(r, k, v, 2));
+  return ocr_wire(r, zx_object(r, k, v, 2));
 }
 
 static int integer(ZxValue v, int min, int max) {
@@ -47,7 +57,7 @@ ZxValue zx_ocr_geometry(ZxRuntime *r, ZxValue request) {
   if (request.type != ZX_STRING || request.heap->length > 2097152) {
     return failure(r, "request");
   }
-  ZxValue input = field(r, zx_json_parse(r, request, 1), "value");
+  ZxValue input = ziran_json_host_read(r, request).value;
   ZxValue id = field(r, input, "image"), list = field(r, input, "words");
   if (!integer(id, 1, 2147483647) || list.type != ZX_ARRAY ||
       list.heap->length > OCR_MAX_WORDS) {
@@ -196,7 +206,7 @@ ZxValue zx_ocr_geometry(ZxRuntime *r, ZxValue request) {
   }
   ZxValue k[] = {zx_utf8(r, "state"), zx_utf8(r, "reason"), zx_utf8(r, "blocks")},
           v[] = {zx_utf8(r, "done"), zx_utf8(r, ""), blocks};
-  return zx_json_stringify(r, zx_object(r, k, v, 3));
+  return ocr_wire(r, zx_object(r, k, v, 3));
 }
 
 void zx_ocr_prepare(ZxRuntime *, void *);

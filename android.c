@@ -1,7 +1,7 @@
 #include "services.h"
 #include "geometry.h"
 #include "zx/heap.h"
-#include "zx/json.h"
+#include "../json/host.h"
 #include <tesseract/capi.h>
 #include <math.h>
 #include <pthread.h>
@@ -48,6 +48,16 @@ static void clear(Ocr *o) {
   o->output = NULL;
   o->state = 0;
   o->reason = NULL;
+}
+
+/* Replies are raw JSON data. A value with no RFC 8259 form is a defect in
+ * this provider: fail with its name instead of dropping it. */
+static ZxValue ocr_wire(ZxRuntime *r, ZxValue data) {
+  ZiranJsonHostResult written = ziran_json_host_write(r, data);
+  if (written.error) {
+    zx_error("ocr JSON data: %s", written.error);
+  }
+  return written.value;
 }
 
 static ZxValue status(ZxRuntime *r, Ocr *o) {
@@ -115,7 +125,7 @@ static ZxValue status(ZxRuntime *r, Ocr *o) {
     free(copy);
     free(text);
   }
-  return zx_json_stringify(r, result);
+  return ocr_wire(r, result);
 }
 
 static bool cancelled(void *opaque, int words) {
@@ -241,8 +251,7 @@ static ZxValue call(ZxRuntime *r, void *host, ZxValue request) {
     Ocr error = {.state = 3, .reason = "request"};
     return status(r, &error);
   }
-  ZxValue input = field(r, zx_json_parse(r, request, 1), "value"),
-          op = field(r, input, "op");
+  ZxValue input = ziran_json_host_read(r, request).value, op = field(r, input, "op");
   if (eq(r, op, "extract")) {
     return zx_ocr_geometry(r, request);
   }

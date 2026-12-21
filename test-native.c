@@ -1,7 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include "services.h"
 #include "core.h"
-#include "zx/json.h"
+#include "../json/host.h"
 #include <assert.h>
 #include <cairo.h>
 #include <stdio.h>
@@ -33,9 +33,19 @@ static ZxValue field(ZxRuntime *r, ZxValue v, const char *key) {
   return zx_get(r, v, zx_utf8(r, key));
 }
 
+/* Replies are raw JSON data. A value with no RFC 8259 form is a defect in
+ * this provider: fail with its name instead of dropping it. */
+static ZxValue ocr_wire(ZxRuntime *r, ZxValue data) {
+  ZiranJsonHostResult written = ziran_json_host_write(r, data);
+  if (written.error) {
+    zx_error("ocr JSON data: %s", written.error);
+  }
+  return written.value;
+}
+
 static ZxValue send(ZxRuntime *r, const char *name, ZxValue body) {
-  ZxValue result = r->call_service(r, zx_utf8(r, name), zx_json_stringify(r, body));
-  return field(r, zx_json_parse(r, result, 1), "value");
+  ZxValue result = r->call_service(r, zx_utf8(r, name), ocr_wire(r, body));
+  return ziran_json_host_read(r, result).value;
 }
 
 static ZxValue operation(ZxRuntime *r, const char *op) {

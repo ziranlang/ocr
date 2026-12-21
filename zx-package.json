@@ -4,7 +4,7 @@
   "license": "BSD-3-Clause",
   "description": "Recognize page text and trace bounded original pen geometry registered by ISO date headings.",
   "entries": { "ocr": { "source": "ocr.ts", "kind": "library" } },
-  "dependencies": { "ziran/host": "48b66f1139a6afd5896b1648e4e88ed9dbea45f1" },
+  "dependencies": { "ziran/host": "143197035d88daccf8049e48d2b11f0ab253a70f" },
   "hosts": { "service": "service.json", "include": ["linux.c", "android.c", "geometry.c", "geometry.h", "core.c", "core.h", "android/build.sh", "android/README.md"] },
   "assets": ["LICENSE"]
 }

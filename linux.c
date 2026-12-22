@@ -1,6 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include "services.h"
 #include "geometry.h"
+#include "numeric_text.h"
 #include "zx/heap.h"
 #include "../json/host.h"
 #include <errno.h>
@@ -118,7 +119,7 @@ static ZxValue status(ZxRuntime *r, Ocr *o) {
       }
       int block = atoi(cols[2]), par = atoi(cols[3]), line = atoi(cols[4]);
       int x = atoi(cols[6]), y = atoi(cols[7]), w = atoi(cols[8]), h = atoi(cols[9]);
-      double conf = strtod(cols[10], NULL);
+      double conf = ascii_strtod(cols[10], NULL);
       if (x < 0 || y < 0 || w <= 0 || h <= 0 || !isfinite(conf) || conf < 0 ||
           conf > 100) {
         continue;

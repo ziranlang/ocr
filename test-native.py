@@ -2,6 +2,7 @@
 """Run the real Linux engine/provider and shared registration/trace core."""
 from pathlib import Path
 import argparse
+import os
 from datetime import date, timedelta
 import re
 import shlex
@@ -23,7 +24,11 @@ flags = shlex.split(subprocess.check_output(["pkg-config", "--cflags", "--libs",
 with tempfile.TemporaryDirectory(prefix="diary-ocr-native-") as scratch:
     binary = Path(scratch) / "check"
     subprocess.run(["cc", "-std=gnu11", "-O1", "-Isrc", "-Imodules/host", *sources, *flags, "-lm", "-ldl", "-o", str(binary)], cwd=root, check=True)
-    result = subprocess.run([str(binary)], cwd=root, text=True, stdout=subprocess.PIPE, check=True)
+    # Use a decimal comma: GTK gives apps the system's locale.
+    installed = subprocess.check_output(["locale", "-a"], text=True).split()
+    comma = next(name for name in installed if re.fullmatch(r"(de_DE|es_ES|es_PY|fr_FR)\.utf-?8", name, re.I))
+    env = {key: value for key, value in os.environ.items() if key != "LC_ALL"} | {"LC_NUMERIC": comma}
+    result = subprocess.run([str(binary)], cwd=root, env=env, text=True, stdout=subprocess.PIPE, check=True)
     # Geometry output can be large; report only the final result.
     print(result.stdout.splitlines()[-1])
     result = subprocess.run([str(binary), "--english-spread"], cwd=root, text=True, stdout=subprocess.PIPE, check=True)

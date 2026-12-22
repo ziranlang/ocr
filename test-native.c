@@ -4,6 +4,8 @@
 #include "../json/host.h"
 #include <assert.h>
 #include <cairo.h>
+#include <locale.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -82,6 +84,9 @@ static int pgm_number(FILE *file) {
 
 int main(int argc, char **argv) {
   assert(argc == 1 || argc == 2 || argc == 4);
+  /* GTK apps run providers in the user's locale, here one with a decimal comma. */
+  assert(setlocale(LC_NUMERIC, ""));
+  const char *sign = localeconv()->decimal_point;
   int spread = argc == 2 && !strcmp(argv[1], "--english-spread");
   assert(argc != 2 || spread);
   ZxRuntime r = {0};
@@ -174,6 +179,13 @@ int main(int argc, char **argv) {
       reply = send(&r, "ocr", operation(&r, "poll"));
     }
     assert(equal(&r, field(&r, reply, "state"), "done"));
+    ZxValue words = field(&r, reply, "words");
+    int fractions = 0;
+    for (size_t i = 0; i < words.heap->length; i++) {
+      double conf = field(&r, words.heap->items[i], "conf").number;
+      fractions += conf != floor(conf);
+    }
+    assert(fractions);
     ZxValue k[] = {zx_utf8(&r, "image"), zx_utf8(&r, "words")},
             v[] = {zx_number(image), field(&r, reply, "words")};
     ZxValue extraction = zx_object(&r, k, v, 2);
@@ -194,7 +206,8 @@ int main(int argc, char **argv) {
   free(original);
   free(pixels);
   zx_dispose(&r);
-  puts("Native real OCR + date registration + original geometry at 0/90/270 degrees "
-       "passed");
+  printf("Native real OCR + date registration + original geometry at 0/90/270 degrees "
+         "passed with decimal sign %s\n",
+         sign);
   return 0;
 }
